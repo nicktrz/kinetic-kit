@@ -1,0 +1,143 @@
+:root {
+  color-scheme: dark;
+  --paper: #f8eedc;
+  --gold: #ffdaad;
+  --muted: #a9bace;
+  background: #050c19;
+  color: var(--paper);
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  width: min(90%, 1300px);
+  min-height: 100svh;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(320px, 0.7fr) 1.25fr;
+  align-items: center;
+  gap: 4%;
+}
+section {
+  padding: 42px 0;
+}
+header,
+output {
+  font: 13px monospace;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+small {
+  margin-left: 2em;
+  color: var(--gold);
+}
+h1 {
+  font:
+    normal clamp(38px, 4vw, 70px)/1.07 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0.65em 0;
+}
+nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+button {
+  color: inherit;
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  padding: 0.86em 0;
+}
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid #273447;
+}
+button:hover,
+button[aria-pressed='true'] {
+  color: var(--gold);
+}
+nav button:before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border: 1px solid #66819c;
+}
+button[aria-pressed='true']:before {
+  background: var(--gold);
+  border-color: transparent;
+  box-shadow: 0 0 10px #ffc45b;
+}
+#hint {
+  color: var(--muted);
+  max-width: 29em;
+  min-height: 3em;
+  font-size: 15px;
+  margin-top: 1.75em;
+}
+#stage {
+  min-width: 0;
+  width: min(100%, 85vh);
+  margin: auto;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+footer {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+footer button {
+  min-width: 5.7em;
+}
+input {
+  flex: 1;
+  accent-color: var(--gold);
+  min-width: 30px;
+}
+@media (max-width: 780px) {
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    justify-content: center;
+  }
+  section {
+    display: contents;
+  }
+  h1,
+  header {
+    display: none;
+  }
+  #stage {
+    width: min(100%, 53svh);
+    order: 0;
+  }
+  nav {
+    order: 2;
+    width: 100%;
+    font-size: 14px;
+  }
+  #hint {
+    order: 1;
+    margin: 8px 0 18px;
+    font-size: 14px;
+  }
+}

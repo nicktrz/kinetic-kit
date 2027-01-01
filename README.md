@@ -1,0 +1,99 @@
+# Kinetic Kit
+
+Small, composable JavaScript modules for procedural animation. Draw a galaxy that responds to touch, reverse the growth of a crystal while its light keeps moving, or send sparks into the outline of a new word. The browser modules have no runtime dependencies.
+
+These tools grew out of the [Generous Universe project](https://trzhascal.com/2027/). The original film and website remain independent. This repository contains the reusable code and new examples. It omits the original soundtrack, film, fonts, portraits, copy and scene-specific choreography of the phoenix and glass ornament.
+
+## Explore the nine studies
+
+Run `npm start` with Node.js 22 or later. Open [localhost:2030](http://127.0.0.1:2030/). Select a study and drag the timeline to inspect a frame. The first six studies respond to clicks and taps. On pause, a tap jumps to the result of the gesture.
+
+| Scene | What to try |
+| --- | --- |
+| `spiral` | Steer a star and watch the light spread. |
+| `ring` | Release a group of stars from the ring. |
+| `bar` | Redirect the star that leads a flock. |
+| `pair` | Choose where two rotating galaxies exchange stars. |
+| `lattice` | Trace a new constellation as the disk turns. |
+| `bloom` | Add a bloom to the field. |
+| `crystal` | Run an independent clock backward. |
+| `morph` | Resample and align two closed paths. |
+| `embers` | Assemble a word from an alpha mask. |
+
+Use [the pair study](http://127.0.0.1:2030/?scene=pair) as a starting point or [force Canvas 2D](http://127.0.0.1:2030/?backend=canvas). The fallback uses fewer stars and simpler shading.
+
+## Start a new scene
+
+Copy `src/` into your web project or import the package as `@nicktrz/kinetic-kit` through a bundler after installing it from a local checkout. Serve ES modules over HTTP. The following page assumes `src/` is next to it.
+
+```html
+<canvas id="sky" width="1000" height="800" style="width:100%;background:#050c19"></canvas>
+<script type="module">
+  import { createGalaxy } from './src/index.js'
+
+  const canvas = document.querySelector('#sky')
+  const sky = createGalaxy(canvas, { seed: 42 })
+  const start = performance.now()
+  function frame(now) {
+    sky.draw((now - start) / 1000, { kind: 'pair', radius: 310 })
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+
+  canvas.addEventListener('pointerdown', event => {
+    const rect = canvas.getBoundingClientRect()
+    sky.pick((event.clientX - rect.left) * canvas.width / rect.width,
+             (event.clientY - rect.top) * canvas.height / rect.height)
+  })
+</script>
+```
+
+One galaxy instance owns its canvas. Composite that canvas onto another layer to combine stars, typography and effects. The [studio](examples/studio.js) demonstrates this pattern. Stop scheduling frames before calling `sky.dispose()`.
+
+- Times are in seconds, angles in radians and positions in canvas pixels. Pass `x`, `y`, `radius`, `tilt`, `roll`, `spin` and `opacity` to `draw` as needed. Spin is an absolute angle.
+- `backend` accepts `auto`, `webgl2` or `canvas`. The default tries WebGL 2 first. The instance exposes the selected backend.
+- A gesture acts on the last rendered frame. Switching scenes, seeking backward or calling `reset()` clears gestures. Record and replay input events separately if a film needs a particular performance.
+- `starField(kind, { seed, lite, deep })` returns the packed float array and the stride for use with another renderer.
+
+## Independent motion
+
+```js
+import { createCrystal, drawCrystal, reverseClock, glide } from './src/index.js'
+
+const crystal = createCrystal({ seed: 1234, depth: 4 })
+const rewind = reverseClock(6, 10, 6, 0)
+const radius = glide([[0, 100, 0], [4, 240, 20], [10, 320, 0]])
+
+export function draw(ctx, t) {
+  const { width, height } = ctx.canvas
+  ctx.clearRect(0, 0, width, height)
+  drawCrystal(ctx, crystal, {
+    x: width / 2, y: height / 2, radius: radius(t),
+    time: t < 6 ? t : rewind(t), angle: t * 0.1
+  })
+}
+```
+
+Generate geometry once. The default crystal has 4,754 rods across six arms. The Canvas 2D drawing helper renders facets. The model also exposes jewels and motes for custom renderers.
+
+| Module | Building blocks |
+| --- | --- |
+| [Motion](src/motion.js) | Hermite tracks keyed by [time, value, velocity], reverse clocks, seeded randomness, cycloids and a perspective projector. |
+| [Contours](src/contours.js) | `morph(a, b, count)(progress)` aligns starting points and winding. Begin each path with [x,y], then use 2, 4 or 6 coordinates for line, quadratic or cubic segments. Paths close automatically. |
+| [Embers](src/embers.js) | `createEmbers(imageData, { cell, seed, duration, source })` samples nonempty cells of an RGBA mask. `emberPoint(particle, t)` gives the current position. |
+| [Light](src/light.js) | Gradients, cached glows, sparks and drawing primitives. Colors use comma-separated RGB components. |
+
+## Test and render
+
+Run `npm ci` for the development tools. Browser tests and exports use an installed Google Chrome, or a Chromium executable specified by the `CHROMIUM` environment variable. MP4 encoding also needs FFmpeg with libx264.
+
+```sh
+npm test
+npm run test:browser
+npm run render -- pair 30 54 --video
+npm run render -- pair 30 54 --resume
+```
+
+The example writes frames 30 through 53 at 30 fps under `out/`. The demo range is 0–359. Use `--backend canvas` to force the fallback. MP4 files are silent. Resume skips existing nonempty PNGs, so omit it when changing the scene code or settings. Re-rendering the same range replaces the corresponding outputs.
+
+For other projects import `renderFrames` from [tools/render.js](tools/render.js). Pass `{dir, first, end, fps, resume}` and an async function that returns PNG bytes for a given time and frame index. The end index is exclusive. This helper has no demo duration limit.

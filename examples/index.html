@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kinetic Kit · Motion studies</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/examples/style.css" />
+  <main>
+    <section>
+      <header>KINETIC KIT <small>01 / 09</small></header>
+      <h1>Light in Motion</h1>
+      <nav aria-label="Motion studies"></nav>
+      <p id="hint"></p>
+    </section>
+    <div id="stage">
+      <canvas width="900" height="900" aria-label="Animation preview"></canvas>
+      <footer>
+        <button id="play">Pause</button>
+        <input type="range" min="0" max="12" value="0" step=".01" aria-label="Time in seconds" />
+        <output></output>
+      </footer>
+    </div>
+  </main>
+  <script type="module" src="/examples/studio.js"></script>
+</html>
