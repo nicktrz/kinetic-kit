@@ -1,10 +1,10 @@
 {
   "name": "@nicktrz/kinetic-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Procedural motion primitives, interactive galaxies and frame rendering for Canvas 2D and WebGL 2",
   "type": "module",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "exports": "./src/index.js",
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -12,5 +12,17 @@
     "test:browser": "node test/browser.js",
     "render": "node tools/render.js"
   },
-  "devDependencies": { "playwright": "1.53.2" }
+  "devDependencies": {
+    "playwright": "1.53.2"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "THIRD_PARTY.md",
+    "LICENSING.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicktrz/kinetic-kit.git"
+  }
 }

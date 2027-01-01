@@ -1,4 +1,3 @@
-import { worlds } from './catalogue.js'
 import { createCrystal } from './crystal.js'
 import { TAU, clamp, ease, mix, rng } from './motion.js'
 const { cos, sin, PI, exp, log, sqrt, abs, min, max, hypot } = Math
@@ -27,7 +26,7 @@ export function giftLocation(view, x, y) {
 
 // A moving source leaves its light in nearby stars. Each encounter starts
 // two further generations. Events belong to the same rotating 3D disk.
-function lightJourney({ seeds, star, mote, sun, pearl, amber, warm, lightInView }) {
+function lightJourney({ stops, seeds, star, mote, sun, pearl, amber, warm, lightInView }) {
   let routes = [],
     current = null,
     serial = 0,
@@ -36,14 +35,7 @@ function lightJourney({ seeds, star, mote, sun, pearl, amber, warm, lightInView 
   const memories = []
   const copper = [1, 0.39, 0.09],
     honey = [1, 0.69, 0.19]
-  const stops = [
-    [0.54, -1.28],
-    [0.77, 0.44],
-    [0.48, 2.1],
-    [0.84, 3.54],
-    [0.39, 4.76],
-    [0.85, 6.52],
-  ]
+
   function point(path, t) {
     const p = clamp((t - path.start) / path.duration)
     const u = p * (0.56 + 0.44 * p * (3 - 2 * p)),
@@ -519,9 +511,10 @@ function fieldDrift(t) {
   const settled = max(0, t - discoverySpin / 0.023)
   return 0.083 * sin((0.023 * settled) / 0.083) - 0.023 * settled
 }
-export function choreography(i) {
+export function choreography(i, collection) {
+  const { worlds, ring, pair, bloom: flowerStyle, seeds: keys } = collection
   const lightInView = () => () => 1
-  const random = rng(18283 + i * 393),
+  const random = rng(keys.motion + i * 393),
     fuzz = () => random() + random() + random() - 1.5
   const fract = (x) => x - Math.floor(x)
   const bell = (x) => exp(-x * x)
@@ -590,8 +583,8 @@ export function choreography(i) {
   const travellers =
     i === 1
       ? seeds.map((q) => ({
-          period: 8.6 + 7.8 * random(),
-          reach: 1.04 + 0.71 * random(),
+          period: ring.period[0] + ring.period[1] * random(),
+          reach: ring.reach[0] + ring.reach[1] * random(),
           lift: 1.08 * (random() - 0.5),
           bend: (random() < 0.76 ? -1 : 1) * (0.24 + 0.99 * random()),
           curve: 0.28 * (random() - 0.5),
@@ -641,20 +634,7 @@ export function choreography(i) {
   }
   // Courage. Each companion is already on the arm before the lead star
   // turns. Delay, starting radius, height, lateral drift and luminosity.
-  const company =
-    i === 2
-      ? [
-          [0, 0, 0, 0, 1],
-          [1.24, -0.019, 0.028, -0.041, 0.96],
-          [1.83, 0.009, -0.045, 0.076, 0.78],
-          [2.1, -0.034, -0.012, -0.094, 0.6],
-          [2.58, 0.027, 0.014, 0.028, 0.88],
-          [2.92, -0.008, -0.064, 0.115, 0.56],
-          [3.19, -0.041, 0.024, -0.045, 0.72],
-          [3.63, 0.036, -0.018, 0.055, 0.65],
-          [3.88, 0.011, 0.058, -0.12, 0.53],
-        ]
-      : null
+  const company = i === 2 ? collection.company : null
   const sun = [1, 0.77, 0.33]
   function venture(t, view) {
     const pick = result.choices.events[0],
@@ -782,10 +762,10 @@ export function choreography(i) {
       ly = 0.08 + left[1],
       rx = 0.54 + right[0],
       ry = -0.16 + right[1]
-    const rise = ease(3.45, 7.85, t)
-    let cx = 0.11 - 0.058 * rise,
-      cy = -0.04 - 0.351 * rise,
-      cz = 0.105 + 0.062 * rise
+    const rise = ease(...pair.rise, t)
+    let cx = pair.origin[0] + pair.travel[0] * rise,
+      cy = pair.origin[1] + pair.travel[1] * rise,
+      cz = pair.origin[2] + pair.travel[2] * rise
     const pick = result.choices.events[0]
     if (pick) {
       const u = ease(0.05, 1.85, t - pick.t)
@@ -879,9 +859,9 @@ export function choreography(i) {
   // the disk. Solve the inverse of the camera projection once, including
   // perspective, so each star has a fixed position at its own depth.
   function crystalField() {
-    const iceModel = createCrystal()
+    const iceModel = createCrystal(collection.crystal)
     const points = [],
-      dice = rng(411907),
+      dice = rng(keys.field),
       noise = () => dice() + dice() + dice() - 1.5
     const ct = cos(discoveryTilt),
       st = sin(discoveryTilt),
@@ -966,7 +946,7 @@ export function choreography(i) {
   // The five spiral ridges of the original disk open into the folds of
   // the outer corolla. Two younger whorls overlap it without replacing it.
   function flower() {
-    const dice = rng(58433),
+    const dice = rng(keys.flower),
       noise = () => dice() + dice() + dice() - 1.5
     const silk = [1, 0.46, 0.39],
       berry = [1, 0.062, 0.186],
@@ -976,10 +956,10 @@ export function choreography(i) {
       const n = [5, 8, 13][layer],
         arm = j - [0, 5, 13][layer]
       const phase = TAU * dice(),
-        reach = [0.795, 0.544, 0.331][layer] * (1 + 0.057 * noise())
-      const angle = (TAU * arm) / n + [0, 0.72, 0.15][layer] + 0.076 * noise()
-      const start = [-0.31, 2.1, 4.87][layer] + ((arm * 0.618034) % 1) * [1.77, 2.68, 3.8][layer]
-      const width = [0.623, 0.435, 0.291][layer]
+        reach = flowerStyle.reach[layer] * (1 + 0.057 * noise())
+      const angle = (TAU * arm) / n + flowerStyle.angles[layer] + 0.076 * noise()
+      const start = flowerStyle.start[layer] + ((arm * 0.618034) % 1) * flowerStyle.duration[layer]
+      const width = flowerStyle.width[layer]
       const lipCount = [540, 305, 160][layer]
       const grains = Array.from({ length: [2480, 1170, 440][layer] + lipCount }, (_, k) => {
         // A rounded, rippled lip and diverging veins. A star keeps its
@@ -1078,7 +1058,18 @@ export function choreography(i) {
       }
     }
   }
-  if (i === 0) result.journey = lightJourney({ seeds, star, mote, sun, pearl, amber, warm, lightInView })
+  if (i === 0)
+    result.journey = lightJourney({
+      stops: collection.stops,
+      seeds,
+      star,
+      mote,
+      sun,
+      pearl,
+      amber,
+      warm,
+      lightInView,
+    })
   else
     result.choices = viewerChoices(i, {
       star,

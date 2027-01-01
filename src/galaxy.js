@@ -1,13 +1,15 @@
-import { galaxies, worlds } from './catalogue.js'
+import { galaxies } from './catalogue.js'
 import { choreography, giftLocation } from './orbits.js'
 import { galaxyRenderer } from './render.js'
 import { clamp, ease } from './motion.js'
 
 // Each instance owns a canvas. All coordinates are in backing-store pixels.
 // Seeking backwards drops gestures from the previous pass.
-export function createGalaxy(canvas, { backend = 'auto', seed = 0, deep = true } = {}) {
+export function createGalaxy(canvas, { collection, backend = 'auto', seed = 0, deep = true } = {}) {
   if (!['auto', 'webgl2', 'canvas'].includes(backend)) throw new RangeError('Unknown renderer')
-  const renderer = galaxyRenderer(canvas, { backend, seed, deep })
+  if (!collection?.worlds || !collection?.speeds) throw new TypeError('Supply a galaxy collection')
+  const { worlds, speeds } = collection
+  const renderer = galaxyRenderer(canvas, { collection, backend, seed, deep })
   let last,
     build,
     disposed = false
@@ -31,11 +33,11 @@ export function createGalaxy(canvas, { backend = 'auto', seed = 0, deep = true }
     const index = galaxies.indexOf(kind)
     if (index < 0 || !Number.isFinite(time) || time < 0 || !(radius > 0))
       throw new RangeError('Invalid galaxy, time or radius')
-    if (!last || index !== last.index || time < last.tm) build = choreography(index)
+    if (!last || index !== last.index || time < last.tm) build = choreography(index, collection)
     const [, , , , cosine, angle] = worlds[index]
     const turn = Math.acos(cosine)
     const automatic = index === 4 ? turn - (turn - 0.685) * ease(0.8, 8.5, time) : turn
-    const speed = [0.026, -0.024, 0.047, 0.051, 0.023, 0.032][index]
+    const speed = speeds[index]
     const pose = {
       index,
       gx: x,
@@ -60,7 +62,7 @@ export function createGalaxy(canvas, { backend = 'auto', seed = 0, deep = true }
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError('Expected canvas coordinates')
     const { index, tm, stream } = last
     return index === 0
-      ? stream.journey.direct(tm, giftLocation(last, x, y), 0.026)
+      ? stream.journey.direct(tm, giftLocation(last, x, y), speeds[index])
       : stream.choices.choose(tm, last, x, y)
   }
   function dispose() {

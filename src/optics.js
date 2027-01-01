@@ -1,32 +1,31 @@
 // Signed height waves in local glass coordinates (world units).
 // Each row is [amplitude, kx, ky, kz, phase]. The broad variations belong
 // to the wall, finer striae follow the draw direction on both surfaces.
-const blownGlass = {
-  wall: [
-    [0.0108, 0.146, 0.069, -0.183, 1.42],
-    [0.0081, -0.078, 0.272, 0.096, -0.75],
-    [0.0048, 0.305, 0.106, 0.227, 2.14],
-    [0.0027, -0.394, 0.54, 0.138, -1.34],
-    [0.0017, 0.418, 0.903, -0.207, 1.93],
-    [0.00076, -0.312, 1.536, 0.502, 0.66],
-  ],
-  surface: [
-    [0.0137, -0.282, 0.039, 0.127, 2.1],
-    [0.0091, 0.09, 0.473, -0.18, 0.58],
-    [0.0052, 0.568, 0.338, 0.314, -1.03],
-    [0.00274, -0.285, 0.947, 0.308, -0.46],
-    [0.00128, 0.262, 1.862, -0.342, 2.13],
-    [0.00052, -0.58, 2.75, 0.671, 0.89],
-  ],
-}
-// Pack the signed height and its analytic gradient into one sample.
-// All radii are evaluated on a seam-free sphere in the moving body frame.
-function glassModes(waves) {
-  return waves
-    .map(([a, x, y, z, b]) => '  w+=mode(p,vec3(' + [x, y, z].join(',') + '),' + a + ',' + b + ');')
-    .join('\n')
-}
-const blownGLSL = `
+export function glassFragment({ wall = [], surface = [], contour: contourTerms = [], lights = [] } = {}) {
+  const blownGlass = { wall, surface }
+  for (const rows of [wall, surface, lights]) {
+    if (!rows.every((row) => row.length === 5 && row.every(Number.isFinite)))
+      throw new TypeError('Expected five numbers per wave or light')
+  }
+  if (
+    !contourTerms.every(
+      ([a, ...p]) =>
+        Number.isFinite(a) && p.length === 3 && p.every((v) => Number.isInteger(v) && v >= 0 && v <= 12),
+    )
+  )
+    throw new TypeError('Invalid contour coefficients')
+  const decimal = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
+  // Pack the signed height and its analytic gradient into one sample.
+  // All radii are evaluated on a seam-free sphere in the moving body frame.
+  function glassModes(waves) {
+    return waves
+      .map(
+        ([a, x, y, z, b]) =>
+          '  w+=mode(p,vec3(' + [x, y, z].join(',') + '),' + decimal(a) + ',' + decimal(b) + ');',
+      )
+      .join('\n')
+  }
+  const blownGLSL = `
 const float R=14.;
 uniform float nominal, eta, reliefScale, rotation;
 #define innerR (R-nominal)
@@ -57,34 +56,24 @@ vec3 glassNormal(vec3 unit,vec3 slope,mat3 local){
 }
 `
 
-// Low-order radial offsets in the moving glass frame. The first pair
-// gently draws the bowl down, the mixed terms change its two shoulders.
-// Coefficient in world units, then powers of the unit x,y,z coordinates.
-const contourTerms = [
-  [0.058, 0, 2, 0],
-  [0.058, 0, 3, 0],
-  [-0.054, 2, 0, 0],
-  [0.024, 3, 0, 0],
-  [0.081, 1, 1, 0],
-  [0.068, 2, 1, 0],
-  [-0.12, 2, 2, 0],
-  [0.036, 1, 0, 1],
-  [0.014, 0, 1, 1],
-]
-// Keep an optically quiet area facing the disk. Use exactly the same
-// polynomials for the perspective outline in Canvas and intersections in GLSL.
-const clearBegin = 0.41,
-  clearEnd = 0.78
-function contourPolynomial(derivative = -1) {
-  return contourTerms
-    .map(([a, ...p]) => {
-      if (derivative >= 0) a *= p[derivative]--
-      if (!a) return ''
-      return (a < 0 ? '' : '+') + a + p.map((m, i) => ('*n.' + 'xyz'[i]).repeat(m)).join('')
-    })
-    .join('')
-}
-const contourGLSL = `
+  // Low-order radial offsets in the moving glass frame. The first pair
+  // gently draws the bowl down, the mixed terms change its two shoulders.
+  // Coefficient in world units, then powers of the unit x,y,z coordinates.
+
+  // Keep an optically quiet area facing the disk. Use exactly the same
+  // polynomials for the perspective outline in Canvas and intersections in GLSL.
+  const clearBegin = 0.41,
+    clearEnd = 0.78
+  function contourPolynomial(derivative = -1) {
+    return contourTerms
+      .map(([a, ...p]) => {
+        if (derivative >= 0) a *= p[derivative]--
+        if (!a) return ''
+        return (a < 0 ? '' : '+') + decimal(a) + p.map((m, i) => ('*n.' + 'xyz'[i]).repeat(m)).join('')
+      })
+      .join('')
+  }
+  const contourGLSL = `
 vec4 form(vec3 n){
   float t=clamp((abs(n.z)-${clearBegin})/${clearEnd - clearBegin},0.,1.);
   float q=1.-t*t*(3.-2.*t);
@@ -126,7 +115,7 @@ vec4 skin(vec3 p){
   return drawLines(p)+vec4(shape.xyz/R,shape.w);
 }
 `
-const studioGLSL = `
+  const studioGLSL = `
 precision highp float;
 uniform vec2 center,res;
 uniform float d,f,azimuth,swing;
@@ -173,20 +162,13 @@ vec3 roomLight(vec3 o,vec3 ray,float blur){
   c+=vec3(.31,.91,1.7)*bell((v.z+.58)*62.)*bell((v.x+.55)*3.4)*smoothstep(.2,.72,v.y)*1.45;
   c+=vec3(.35,.91,1.)*bell((v.y-.28)*34.)*smoothstep(.18,.98,-v.z)*.84;
   // Reflected points of a string of lights at finite distances.
-  c+=6.2*lamp(v,vec3(36.,-34.,-17.)-p,.033,blur);
-  c+=5.8*lamp(v,vec3(48.,-28.,-16.)-p,.06,blur);
-  c+=2.5*lamp(v,vec3(51.,-23.,-14.)-p,.029,blur);
-  c+=3.8*lamp(v,vec3(49.,-18.,-10.)-p,.039,blur);
-  c+=4.2*lamp(v,vec3(44.,16.,-23.)-p,.045,blur);
-  c+=2.1*lamp(v,vec3(42.,21.,-26.)-p,.027,blur);
-  c+=2.6*lamp(v,vec3(-45.,18.,-11.)-p,.041,blur);
-  c+=3.4*lamp(v,vec3(-47.,12.,-18.)-p,.027,blur);
+  ${lights.map(([gain, x, y, z, width]) => 'c+=' + decimal(gain) + '*lamp(v,vec3(' + [x, y, z].join(',') + ')-p,' + decimal(width) + ',blur);').join('\n')}
   return c;
 }
 `
-export const glassFragment =
-  studioGLSL +
-  `
+  return (
+    studioGLSL +
+    `
 uniform sampler2D scene,background,panorama;
 ${blownGLSL}
 ${contourGLSL}
@@ -343,3 +325,5 @@ void main(){
     color=vec4(film*coverage,coverage);
 }
 `
+  )
+}

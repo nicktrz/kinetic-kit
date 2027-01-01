@@ -5,8 +5,10 @@ const { cos, sin, PI, min, max, hypot, sqrt } = Math
 // wingPhase is in radians. A caller can drive it independently of flame time.
 export function phoenixRig(
   time,
-  { rate = 1, wingPhase = TAU * rate * time, spread = 1, thrust = 0, angle = -0.12 } = {},
+  { model, rate = 1, wingPhase = TAU * rate * time, spread = 1, thrust = 0, angle = -0.12 } = {},
 ) {
+  if (!model || !Array.isArray(model.body) || model.body.length < 2)
+    throw new TypeError('Supply a bird model with at least two body sections')
   if (
     ![time, rate, wingPhase, spread, thrust, angle].every(Number.isFinite) ||
     spread < 0 ||
@@ -61,23 +63,7 @@ export function phoenixRig(
     )
   }
   // Loft of transverse body sections from the crown to the tail.
-  const body = [
-    [100, -117, 1],
-    [102, -113, 19],
-    [104, -105, 32],
-    [106, -94, 37],
-    [105, -80, 35],
-    [95, -67, 30],
-    [82, -48, 28],
-    [72, -30, 36],
-    [56, -10, 49],
-    [35, 6, 59],
-    [10, 21, 59],
-    [-15, 36, 51],
-    [-40, 51, 39],
-    [-65, 66, 26],
-    [-90, 81, 10],
-  ]
+  const body = model.body
   function spine(u, a, down = 0) {
     const l = clamp(u) * (body.length - 1),
       i = min(body.length - 2, Math.floor(l)),
@@ -109,7 +95,7 @@ export function phoenixRig(
   function crest(i, u, v) {
     const k = i / 5,
       w = (7.1 - 2 * k) * sin(u * PI) ** 0.63 * v
-    const length = [134, 108, 159, 118, 144, 99][i]
+    const length = model.crest[i]
     const air = sin(u * 10 - time * 9 + i * 0.6) + 0.45 * sin(u * 19 - time * 12 - i * 0.48)
     return head(
       108 - length * u * (1.04 + 0.04 * air),
@@ -129,9 +115,10 @@ export function phoenixRig(
       a = i / 15
     const beat = cos(p - 0.76 * u - 0.34 * a + (near ? 0 : 0.46))
     const lift = 0.5 + 0.5 * beat
-    const reach = layer === 0 ? 1 : layer === 1 ? 0.7 : 0.45
-    const span = near ? 219 + 94 * sin(PI * (a + 0.06)) - 65 * a : 54 + 38 * sin(a * PI) - 26 * a
-    const height = (near ? 253 : 337) - a * (near ? 288 : 225) - 31 * a ** 4 + 7 * sin(i * 1.9)
+    const reach = model.layerReach[layer]
+    const [base, arch, phase, taper, rise, drop] = near ? model.near : model.far
+    const span = base + arch * sin(PI * (a + phase)) - taper * a
+    const height = rise - a * drop - 31 * a ** 4 + 7 * sin(i * 1.9)
     const h = sin(PI * u),
       arc = sin(u * PI * 0.72)
     const spread = u * reach,
@@ -176,7 +163,10 @@ export function phoenixRig(
       const flare = reach * u ** 3 * (1 - 0.5 * a)
       const tongue = flare * (13 + 20 * sin(i * 2.12 + side * 0.57) + 9 * sin(6.7 * time - i * 0.5))
       const length =
-        (350 - 185 * a + 32 * sin(PI * a) + 9 * sin(i * 2.7)) * spread * (1 + 0.37 * thrust) + 0.52 * tongue
+        (model.fan[0] - model.fan[1] * a + model.fan[2] * sin(PI * a) + model.fan[3] * sin(i * 2.7)) *
+          spread *
+          (1 + 0.37 * thrust) +
+        0.52 * tongue
       let xx = 13 - side * length * cos(theta) - side * h * 17 + side * w * sin(theta)
       let yy =
         8 -
@@ -231,7 +221,7 @@ export function phoenixRig(
     const fan = a - 0.5,
       bend = u * u * (3 - 2 * u),
       db = 6 * u * (1 - u)
-    const length = (300 - 107 * a + 51 * spreadPose) * l
+    const length = (model.tail[0] - model.tail[1] * a + model.tail[2] * spreadPose) * l
     const phase = 5.6 * time - 5 * u + 0.73 * fan
     const sweep = sin(phase),
       turn = cos(phase)
@@ -247,7 +237,7 @@ export function phoenixRig(
     )
   }
 
-  return { time, spread, thrust, thorax: mount, mount: head, spine, crest, wing, train }
+  return { model, time, spread, thrust, thorax: mount, mount: head, spine, crest, wing, train }
 }
 // Indexed strips. UV carries barb coordinates and the parameter along
 // each shaft. Positions are recomputed at each shutter sample.
@@ -287,7 +277,7 @@ export function phoenixMesh(rig, reuse) {
 // Each feather keeps its own bent shaft. The outer fire follows a second
 // set of curves, offset from the vane in depth and in phase.
 function fireFeathers(rig, strip) {
-  const rand = rng(32027)
+  const rand = rng(rig.model.seeds[0])
   function feather(mat, order, at) {
     const train = mat === 6,
       steps = train ? 44 : 43
@@ -353,7 +343,7 @@ function weaveBody(rig, strip) {
   }
   // Wisps follow the front and sides. The end of each tongue floats
   // free, out of phase with its neighbour, before rejoining the flow.
-  const rand = rng(31081),
+  const rand = rng(rig.model.seeds[1]),
     t = rig.time
   for (let i = 0; i < 116; i++) {
     const side = i % 2 ? 1 : -1,
@@ -385,7 +375,7 @@ function weaveBody(rig, strip) {
 
 // Sections along the cutting edge. Upper and lower mandibles share the
 // commissure. The far end of the upper one overhangs the lower and hooks down.
-function billPoint(mount, u, a, lower = false) {
+function billPoint(bill, mount, u, a, lower = false) {
   const q = lower ? u * 0.716 : u
   function cubic(a, b, c, d, s = q) {
     const k = 1 - s
@@ -393,13 +383,13 @@ function billPoint(mount, u, a, lower = false) {
   }
   // The hooked edges meet at a fine point. Keep the
   // cutting edge nearly horizontal until the end of the lower bill.
-  const X = cubic(115, 142, 165, 168),
+  const X = cubic(...bill[0]),
     Y = -81 - 2.7 * sin(q * PI) + 16 * q ** 9
   const H = 0.5 + 0.5 * cos(a)
-  const x = lower ? X + H * (1 - u) * 5 : mix(X, cubic(114, 148, 182, 168), H)
+  const x = lower ? X + H * (1 - u) * 5 : mix(X, cubic(...bill[1]), H)
   const y = lower
     ? Y + 0.52 * (1 - u) + H * (8 + 5 * sin(PI * u)) * (1 - u) ** 0.68
-    : mix(Y - 0.18 * (1 - q), cubic(-96, -99, -111, -65), H)
+    : mix(Y - 0.18 * (1 - q), cubic(...bill[2]), H)
   const blend = ease(0.17, 0.79, q)
   const taper = lower ? (1 - u) ** 0.53 : 1
   const z = mix(39.5 + 3 * sin(a) * taper, 14 * sin(a) * (1 - q) ** 0.51 * taper, blend)
@@ -408,7 +398,7 @@ function billPoint(mount, u, a, lower = false) {
 function emberFace(rig, strip) {
   const t = rig.time
   for (const lower of [true, false]) {
-    strip(52, 26, lower ? 16 : 15, 0, (u, v) => billPoint(rig.mount, u, v * TAU, lower))
+    strip(52, 26, lower ? 16 : 15, 0, (u, v) => billPoint(rig.model.bill, rig.mount, u, v * TAU, lower))
   }
   // Orbital coverts sweep backwards into the small feathers of the nape.
   for (let i = 0; i < 10; i++) {

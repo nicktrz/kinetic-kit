@@ -17,7 +17,7 @@ import {
   gold,
   ice,
   rng,
-} from '../src/index.js'
+} from './collection.js'
 
 const params = new URLSearchParams(location.search)
 const screen = document.querySelector('canvas'),

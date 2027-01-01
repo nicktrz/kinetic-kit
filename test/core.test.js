@@ -15,9 +15,9 @@ import {
   emberPoint,
   galaxies,
   starField,
-} from '../src/index.js'
+} from '../examples/collection.js'
 import { renderFrames } from '../tools/render.js'
-import { choreography } from '../src/orbits.js'
+import { choreography } from '../examples/collection.js'
 
 test('glide preserves tangents at a join with unequal intervals', () => {
   const f = glide([
@@ -137,7 +137,7 @@ test('frame ranges are half-open and resume writes only missing frames', async (
 })
 
 test('pose, material time and vertex reuse are independent of frame order', async () => {
-  const { phoenixMesh, phoenixRig } = await import('../src/index.js')
+  const { phoenixMesh, phoenixRig } = await import('../examples/collection.js')
   const original = phoenixRig(0.4, { spread: 0.75 })
   const posed = phoenixRig(0.4, { spread: 0.75, wingPhase: 1 })
   assert.notDeepEqual(original.wing(1, 2, 1, 0), posed.wing(1, 2, 1, 0))

@@ -9,8 +9,8 @@ void main(){
 
 // One material unit equals 1/14 of the bowl radius. All input layers use
 // top-left origins. The scene and background share the output framing.
-export function createGlass(canvas) {
-  const { gl, begin, texture, loc, dispose } = pipeline(canvas, vertex, glassFragment)
+export function createGlass(canvas, profile) {
+  const { gl, begin, texture, loc, dispose } = pipeline(canvas, vertex, glassFragment(profile))
   const interior = texture(0, 'scene'),
     back = texture(1, 'background'),
     env = texture(2, 'panorama', true)

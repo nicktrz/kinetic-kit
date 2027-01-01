@@ -141,3 +141,18 @@ input {
     font-size: 14px;
   }
 }
+
+aside {
+  order: 3;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.75;
+  margin-top: 1.3em;
+}
+aside a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+aside a:hover {
+  color: var(--gold);
+}

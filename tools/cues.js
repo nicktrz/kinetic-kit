@@ -1,5 +1,4 @@
 import { pathToFileURL } from 'node:url'
-import { wingHeight } from '../examples/flight.js'
 
 // Positive velocity maxima. Use -height for an axis that points up.
 export function motionCues(sample, { frames, fps = 30, minSpeed = 0, minGap = 0 }) {
@@ -33,5 +32,6 @@ export function motionCues(sample, { frames, fps = 30, minSpeed = 0, minGap = 0 
   return kept.map((p) => p.frame).sort((a, b) => a - b)
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const { wingHeight } = await import('../examples/flight.js')
   console.log(JSON.stringify(motionCues(wingHeight, { frames: 360, fps: 30, minSpeed: 120, minGap: 0.6 })))
 }

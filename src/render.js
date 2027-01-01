@@ -1,9 +1,10 @@
-import { worlds, catalogue } from './catalogue.js'
+import { catalogue } from './catalogue.js'
 import { light, spark, gold, ice, white } from './light.js'
 import { TAU, clamp, ease, mix, rng } from './motion.js'
 const { cos, sin, PI, exp, log, sqrt, abs, min, max, hypot } = Math
 
-export function galaxyRenderer(c, { backend, seed = 0, deep: detailedSky = true }) {
+export function galaxyRenderer(c, { collection, backend, seed = 0, deep: detailedSky = true }) {
+  const { worlds } = collection
   const gl =
     backend !== 'canvas' &&
     c.getContext('webgl2', {
@@ -15,7 +16,7 @@ export function galaxyRenderer(c, { backend, seed = 0, deep: detailedSky = true 
     })
   if (!gl) {
     if (backend === 'webgl2') throw Error('WebGL 2 unavailable')
-    return cpuRenderer(c, detailedSky, seed)
+    return cpuRenderer(c, detailedSky, seed, collection)
   }
   const release = []
   function program(vs, fs) {
@@ -314,7 +315,7 @@ export function galaxyRenderer(c, { backend, seed = 0, deep: detailedSky = true 
       if (id !== index || lastSky !== detailedSky) {
         lastSky = detailedSky
         id = index
-        const data = catalogue(index, false, detailedSky, seed),
+        const data = catalogue(collection, index, false, detailedSky, seed),
           stride = index === 3 ? 9 : 8
         const attrs = [
           [0, 3, 0],
@@ -371,7 +372,7 @@ export function galaxyRenderer(c, { backend, seed = 0, deep: detailedSky = true 
     },
   }
 }
-function cpuRenderer(c, detailedSky, seed) {
+function cpuRenderer(c, detailedSky, seed, collection) {
   const g = c.getContext('2d')
   if (!g) throw Error('Canvas 2D unavailable')
   let data,
@@ -387,7 +388,7 @@ function cpuRenderer(c, detailedSky, seed) {
     if (index !== id || lastSky !== detailedSky) {
       lastSky = detailedSky
       id = index
-      data = catalogue(id, true, detailedSky, seed)
+      data = catalogue(collection, id, true, detailedSky, seed)
       colors = []
       const palette = new Map()
       for (let j = 0; j < data.length; j += stride) {

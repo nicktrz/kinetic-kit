@@ -1,8 +1,10 @@
 export const fireFragment = `
 precision highp float;
 uniform float time;
+uniform vec3 palette[4];
 in vec4 plumage;
 out vec4 color;
+// Based on Hash without Sine, David Hoskins. See THIRD_PARTY.md.
 float coalHash(vec2 q){
   vec3 b=fract(q.xyx*vec3(.1031,.103,.0973));
   b+=dot(b,b.yzx+33.33);
@@ -15,9 +17,9 @@ float coal(vec2 p){
     mix(coalHash(q+vec2(0,1)),coalHash(q+1.),j.x),j.y);
 }
 vec3 tempColor(float h){
-  vec3 low=mix(vec3(.24,.009,.025),vec3(.93,.09,.014),smoothstep(.02,.46,h));
-  vec3 mid=mix(low,vec3(1.,.51,.036),smoothstep(.35,.74,h));
-  return mix(mid,vec3(1.,.978,.73),smoothstep(.66,1.,h));
+  vec3 low=mix(palette[0],palette[1],smoothstep(.02,.46,h));
+  vec3 mid=mix(low,palette[2],smoothstep(.35,.74,h));
+  return mix(mid,palette[3],smoothstep(.66,1.,h));
 }
 
 vec4 fireVane(vec4 p){

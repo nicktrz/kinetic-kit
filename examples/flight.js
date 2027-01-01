@@ -1,12 +1,13 @@
-import { TAU, phoenixRig } from '../src/index.js'
+import { TAU, phoenixRig, flight } from './collection.js'
 
 // Shared by the visual study and the offline cue detector.
 export function flightPose(t) {
+  const { rate, spread, thrust, angle } = flight
   return {
-    wingPhase: TAU * t * 0.82,
-    spread: 0.79 + 0.21 * Math.cos((t * TAU) / 6),
-    thrust: 0.32 + 0.29 * Math.sin(t * 1.6),
-    angle: -0.09 + 0.13 * Math.cos(t * 1.9),
+    wingPhase: TAU * t * rate,
+    spread: spread[0] + spread[1] * Math.cos((t * TAU) / spread[2]),
+    thrust: thrust[0] + thrust[1] * Math.sin(t * thrust[2]),
+    angle: angle[0] + angle[1] * Math.cos(t * angle[2]),
   }
 }
 export function wingHeight(t) {

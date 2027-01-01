@@ -1,23 +1,17 @@
 import { TAU, clamp, ease, mix, rng } from './motion.js'
 const { cos, sin, PI, exp, log, sqrt, abs, min, max, hypot } = Math
-export const worlds = [
-  ['spiral', [0.14, 0.47, 1], [0.57, 0.82, 1], 2, 0.75, -0.39],
-  ['ring', [0.045, 0.72, 0.72], [0.29, 0.94, 0.88], 0, 0.88, 0.25],
-  ['bar', [1, 0.16, 0.09], [1, 0.52, 0.13], 2, 0.56, 0.47],
-  ['pair', [0.44, 0.15, 1], [0.94, 0.37, 0.77], 3, 0.84, -0.38],
-  ['lattice', [0.18, 0.34, 1], [0.35, 0.8, 1], 4, 0.23, -0.27],
-  ['bloom', [0.9, 0.04, 0.22], [1, 0.45, 0.58], 5, 0.93, 0.1],
-]
-export const galaxies = Object.freeze(worlds.map((w) => w[0]))
+export const galaxies = Object.freeze(['spiral', 'ring', 'bar', 'pair', 'lattice', 'bloom'])
 
-export function starField(kind = 'spiral', { lite = false, deep = true, seed = 0 } = {}) {
+export function starField(kind = 'spiral', { collection, lite = false, deep = true, seed = 0 } = {}) {
   const i = galaxies.indexOf(kind)
   if (i < 0) throw new RangeError('Unknown galaxy: ' + kind)
-  return { data: catalogue(i, lite, deep, seed), stride: i === 3 ? 9 : 8 }
+  return { data: catalogue(collection, i, lite, deep, seed), stride: i === 3 ? 9 : 8 }
 }
 
-export function catalogue(i, lite, deep = true, seed = 0) {
-  const rand = rng(seed + 881 + i * 9101),
+export function catalogue(collection, i, lite, deep = true, seed = 0) {
+  if (!collection?.worlds?.[i]) throw new TypeError('Provide a collection with the requested world profile')
+  const { worlds, seeds } = collection
+  const rand = rng(seed + seeds.stars + i * 9101),
     gauss = () => rand() + rand() + rand() - 1.5
   const [, cold, warm, arms] = worlds[i],
     stars = []
@@ -115,7 +109,7 @@ export function catalogue(i, lite, deep = true, seed = 0) {
   if (deep) {
     // Thread fine star-forming filaments through the underlying disk in its
     // own frame. Keep clusters and their beacons attached through rotations.
-    const dice = rng(seed + 4131 + 37 * i),
+    const dice = rng(seed + seeds.dust + 37 * i),
       bell = () => dice() + dice() + dice() - 1.5
     const strata = lite ? 65 : 256
     for (let k = 0; k < strata; k++) {

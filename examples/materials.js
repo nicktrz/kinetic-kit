@@ -1,5 +1,5 @@
 import { flightPose } from './flight.js'
-import { createPhoenix, createGlass, surface, light, gold, ice, TAU, spark } from '../src/index.js'
+import { createPhoenix, createGlass, surface, light, gold, ice, TAU, spark } from './collection.js'
 
 export function materials() {
   const layer = () => {

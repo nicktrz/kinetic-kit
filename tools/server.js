@@ -6,13 +6,18 @@ export async function serve(port = 0) {
   const server = createServer(async (req, res) => {
     const path = req.url.split('?')[0]
     const file = path === '/' ? '/examples/index.html' : path
-    if (!/^\/(src|examples)\/[a-z0-9-]+\.(js|html|css)$/.test(file)) {
+    if (
+      !/^\/artworks\/[a-z-]+\.json$/.test(file) &&
+      !/^\/(src|examples)\/[a-z0-9-]+\.(js|html|css)$/.test(file)
+    ) {
       res.writeHead(404).end()
       return
     }
     try {
       const data = await readFile(new URL('..' + file, import.meta.url))
-      const type = { js: 'text/javascript', html: 'text/html', css: 'text/css' }[file.split('.').at(-1)]
+      const type = { json: 'application/json', js: 'text/javascript', html: 'text/html', css: 'text/css' }[
+        file.split('.').at(-1)
+      ]
       res.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' })
       res.end(data)
     } catch {

@@ -15,7 +15,10 @@ void main(){
  plumage=data;
 }`
 
-export function createPhoenix(canvas) {
+export function createPhoenix(canvas, model) {
+  if (model?.palette?.flat().length !== 12)
+    throw new TypeError('Supply a bird model with four RGB palette entries')
+  const palette = new Float32Array(model.palette.flat())
   const { gl, begin, buffer, loc, dispose } = pipeline(canvas, vertex, fireFragment)
   const vbo = buffer(gl.ARRAY_BUFFER)
   buffer(gl.ELEMENT_ARRAY_BUFFER)
@@ -38,7 +41,7 @@ export function createPhoenix(canvas) {
     if (![x, y, scale, distance, flameTime].every(Number.isFinite) || scale <= 0 || distance < 600)
       throw new RangeError('Expected positive scale and distance >= 600')
     begin()
-    const rig = phoenixRig(time, pose)
+    const rig = phoenixRig(time, { ...pose, model })
     const first = !mesh
     mesh = phoenixMesh(rig, mesh)
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo)
@@ -51,6 +54,7 @@ export function createPhoenix(canvas) {
     gl.uniform1f(loc('scale'), scale)
     gl.uniform1f(loc('distanceToEye'), distance)
     gl.uniform1f(loc('time'), flameTime)
+    gl.uniform3fv(loc('palette[0]'), palette)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0)

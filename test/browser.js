@@ -62,7 +62,7 @@ for (const backend of ['canvas', 'webgl2']) {
     }
     if (backend === 'webgl2') {
       const results = await page.evaluate(async () => {
-        const { createGlass, createPhoenix } = await import('/src/index.js')
+        const { createGlass, createPhoenix } = await import('/examples/collection.js')
         const stats = []
         for (const start of [createGlass, createPhoenix]) {
           const c = document.createElement('canvas')

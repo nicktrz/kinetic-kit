@@ -3,7 +3,15 @@ import { tint, poly, line, ice, white } from './light.js'
 const { cos, sin, min, max, PI } = Math
 // Six related dendrites. The dominant side shoots follow the same growth
 // pulses. Local availability of water changes lengths, forks and terraces.
-export function createCrystal({ seed = 1234, depth = 4 } = {}) {
+export function createCrystal({
+  seed = 0,
+  depth = 4,
+  tiers = [
+    [100, 60, 8],
+    [220, 90, 10],
+    [350, 45, 6],
+  ],
+} = {}) {
   if (!Number.isInteger(depth) || depth < 1 || depth > 4) throw new RangeError('depth: 1..4')
   const arms = []
   const inverse = (u) => 0.5 - Math.sin(Math.asin(1 - 2 * u) / 3)
@@ -61,25 +69,7 @@ export function createCrystal({ seed = 1234, depth = 4 } = {}) {
     const length = 459 * jitter(0.012)
     const root = branch(0, 0, 0, length, 23, 0.58, 2.7, 0)
     // Air gaps between the tiers are as important as the branches.
-    for (const [x, l, w] of [
-      [48, 42, 7],
-      [78, 71, 12],
-      [103, 64, 6],
-      [129, 43, 4],
-      [161, 136, 13],
-      [189, 102, 8],
-      [214, 73, 6],
-      [234, 55, 5],
-      [251, 30, 3],
-      [278, 119, 10],
-      [300, 91, 7],
-      [324, 65, 6],
-      [344, 41, 4],
-      [365, 26, 3],
-      [390, 58, 8],
-      [408, 35, 4],
-      [425, 17, 3],
-    ]) {
+    for (const [x, l, w] of tiers) {
       const base = x + (random() - 0.5) * 4
       for (const side of [-1, 1]) {
         const u = base + (random() - 0.5) * 3
