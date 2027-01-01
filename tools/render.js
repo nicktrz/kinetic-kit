@@ -1,7 +1,7 @@
 import { mkdir, rename, writeFile, stat } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { withScene } from './browser.js'
 
@@ -42,6 +42,7 @@ async function main() {
     options: {
       resume: { type: 'boolean' },
       video: { type: 'boolean' },
+      audio: { type: 'string' },
       backend: { type: 'string', default: 'auto' },
     },
   })
@@ -50,6 +51,10 @@ async function main() {
     end = Number(to),
     fps = 30
   if (positionals.length > 3 || end > 360) throw new RangeError('render [scene] [first] [end <= 360]')
+  if (values.audio) {
+    if (!values.video) throw Error('--audio requires --video')
+    if (!(await stat(values.audio)).isFile()) throw Error('Expected a local soundtrack file')
+  }
   await withScene({ backend: values.backend }, async (page) => {
     await page.evaluate((name) => window.studio.select(name), scene)
     const backend = await page.evaluate(() => window.studio.backend)
@@ -64,6 +69,24 @@ async function main() {
     console.log(dir, written, 'frames written')
     if (values.video) {
       const file = dir + '-' + first + '-' + end + '.mp4'
+      if (values.audio && resolve(values.audio) === resolve(file))
+        throw Error('Output would replace the input')
+      const audio = values.audio
+        ? [
+            '-i',
+            resolve(values.audio),
+            '-map',
+            '0:v:0',
+            '-map',
+            '1:a:0',
+            '-af',
+            'atrim=start=' + first / fps + ',asetpts=PTS-STARTPTS,apad',
+            '-c:a',
+            'aac',
+            '-b:a',
+            '256k',
+          ]
+        : []
       const result = spawnSync(
         'ffmpeg',
         [
@@ -76,8 +99,9 @@ async function main() {
           String(first),
           '-i',
           join(dir, '%05d.png'),
-          '-frames:v',
-          String(end - first),
+          ...audio,
+          '-t',
+          String((end - first) / fps),
           '-c:v',
           'libx264',
           '-pix_fmt',

@@ -1,0 +1,37 @@
+{
+  "duration": 12,
+  "fps": 30,
+  "sample_rate": 48000,
+  "ceiling_db": -1.95,
+  "tracks": [
+    {
+      "name": "score",
+      "clips": [
+        {"file": "score.wav", "in": 0, "out": 12, "fade_in": 0.3, "fade_out": 1.2}
+      ],
+      "gain_db": [[0, -6], [4, -2], [9, -3], [12, -9]],
+      "width": 0.85,
+      "highpass": 37,
+      "send": [[0, 0.1], [6, 0.22], [10, 0.1], [12, 0]],
+      "duck": [
+        {"frame": 90, "band": [745, 1740], "db": -3, "before": 0.18, "after": 0.34},
+        {"frame": 125, "band": [745, 1740], "db": -3, "before": 0.18, "after": 0.34}
+      ]
+    },
+    {
+      "name": "air",
+      "gain_db": -18,
+      "clips": [
+        {"file": "air.wav", "in": 0, "out": 7, "fade_in": 0.6, "fade_out": 2},
+        {"file": "air.wav", "in": 0, "out": 7, "at": 5, "reverse": true, "fade_in": 2, "fade_out": 1}
+      ]
+    },
+    {
+      "name": "effects",
+      "clips": [
+        {"file": "effect.wav", "frame": 90, "anchor": 0.1, "gain_db": -4},
+        {"file": "effect.wav", "frame": 125, "anchor": 0.1, "gain_db": -6}
+      ]
+    }
+  ]
+}

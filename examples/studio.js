@@ -1,3 +1,4 @@
+import { materials } from './materials.js'
 import {
   createGalaxy,
   galaxies,
@@ -20,7 +21,7 @@ import {
 
 const params = new URLSearchParams(location.search)
 const screen = document.querySelector('canvas'),
-  g = screen.getContext('2d')
+  g = screen.getContext('2d', { willReadFrequently: params.has('render') })
 const layer = surface(900),
   field = document.createElement('canvas')
 field.width = field.height = 900
@@ -50,8 +51,23 @@ const sparks = createEmbers(layer.getImageData(0, 0, 900, 900), {
   cell: 3,
   source: ({ side, random }) => [450 + side * (230 + random() * 84), 630 + random() * 72],
 })
-const scenes = [...galaxies, 'crystal', 'morph', 'embers']
-const labels = ['Spiral', 'Ring', 'Bar', 'Encounter', 'Lattice', 'Bloom', 'Crystal', 'Contour', 'Embers']
+let renderMaterial
+const extra = sky.backend === 'webgl2' ? ['phoenix', 'glass', 'flight'] : []
+const scenes = [...galaxies, 'crystal', 'morph', 'embers', ...extra]
+const labels = [
+  'Spiral',
+  'Ring',
+  'Bar',
+  'Encounter',
+  'Lattice',
+  'Bloom',
+  'Crystal',
+  'Contour',
+  'Embers',
+  'Phoenix',
+  'Glass',
+  'Flight',
+]
 const hints = [
   'Tap anywhere to steer the golden star. Watch its light spread to nearby stars.',
   'Tap the ring to send stars spinning out of orbit.',
@@ -62,6 +78,9 @@ const hints = [
   'Watch the crystal grow in reverse as the light keeps moving forward.',
   'Follow the points as a six-pointed star takes the shape of a circle.',
   'Sparks settle into the shape of a word. Replace the text mask to draw any silhouette.',
+  'Watch the shoulder lead the wing. Each feather bends along its own shaft.',
+  'Follow the moving highlights across two layers of hand-blown glass.',
+  'A transparent layer of living fire passes through the optics of an independent glass shell.',
 ]
 const $ = (q) => document.querySelector(q)
 const interactive = !params.has('render')
@@ -106,6 +125,9 @@ function draw(time) {
       spark(g, x, y, i === 31 ? 2 : 0.49, i % 4 ? ice : gold, t)
     }
     g.restore()
+  } else if (extra.includes(scene)) {
+    renderMaterial ??= materials()
+    renderMaterial(g, scene, t)
   } else {
     const clock = t < 6 ? t : 12 - t
     g.save()
@@ -129,7 +151,7 @@ function select(name) {
   $('input').max = 12
   const i = scenes.indexOf(name)
   $('#hint').textContent = hints[i]
-  $('small').textContent = '0' + (i + 1) + ' / 09'
+  $('small').textContent = String(i + 1).padStart(2, '0') + ' / ' + String(scenes.length).padStart(2, '0')
   document
     .querySelectorAll('nav button')
     .forEach((el, j) => el.setAttribute('aria-pressed', String(j === i)))

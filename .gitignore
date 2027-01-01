@@ -3,3 +3,10 @@ node_modules/
 out/
 *.log
 .env*
+.venv/
+__pycache__/
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.mp4

@@ -135,3 +135,40 @@ test('frame ranges are half-open and resume writes only missing frames', async (
   assert.equal(await renderFrames({ dir, first: 5, end: 8, fps: 10, resume: true }, draw), 1)
   assert.deepEqual(seen, [0.5, 0.6, 0.7])
 })
+
+test('pose, material time and vertex reuse are independent of frame order', async () => {
+  const { phoenixMesh, phoenixRig } = await import('../src/index.js')
+  const original = phoenixRig(0.4, { spread: 0.75 })
+  const posed = phoenixRig(0.4, { spread: 0.75, wingPhase: 1 })
+  assert.notDeepEqual(original.wing(1, 2, 1, 0), posed.wing(1, 2, 1, 0))
+  const a = phoenixMesh(original),
+    snapshot = a.vertices.slice()
+  assert.equal(a.vertices.length / 7, 66159)
+  assert.equal(a.indices.length / 3, 101200)
+  assert.ok(a.vertices.every(Number.isFinite))
+  assert.ok(a.indices.every((i) => i < a.vertices.length / 7))
+  assert.equal(phoenixMesh(posed, a), a)
+  assert.notDeepEqual(a.vertices, snapshot)
+  phoenixMesh(original, a)
+  assert.deepEqual(a.vertices, snapshot)
+  assert.throws(() => phoenixRig(1, { spread: 2 }))
+})
+
+test('example mix accents follow the wing rig', async () => {
+  const { motionCues } = await import('../tools/cues.js')
+  const { wingHeight } = await import('../examples/flight.js')
+  const { readFile } = await import('node:fs/promises')
+  const spec = JSON.parse(await readFile(new URL('../audio/example.json', import.meta.url)))
+  const peaks = motionCues(wingHeight, {
+    frames: spec.duration * spec.fps,
+    fps: spec.fps,
+    minSpeed: 120,
+    minGap: 0.6,
+  })
+  const cues = spec.tracks[0].duck.map((d) => d.frame)
+  assert.deepEqual(
+    cues,
+    spec.tracks[2].clips.map((c) => c.frame),
+  )
+  assert.ok(cues.every((f) => peaks.includes(f)))
+})

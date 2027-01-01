@@ -1,6 +1,6 @@
 {
   "name": "@nicktrz/kinetic-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Procedural motion primitives, interactive galaxies and frame rendering for Canvas 2D and WebGL 2",
   "type": "module",
   "private": true,

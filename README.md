@@ -2,11 +2,11 @@
 
 Small, composable JavaScript modules for procedural animation. Draw a galaxy that responds to touch, reverse the growth of a crystal while its light keeps moving, or send sparks into the outline of a new word. The browser modules have no runtime dependencies.
 
-These tools grew out of the [Generous Universe project](https://trzhascal.com/2027/). The original film and website remain independent. This repository contains the reusable code and new examples. It omits the original soundtrack, film, fonts, portraits, copy and scene-specific choreography of the phoenix and glass ornament.
+These tools grew out of the [Generous Universe project](https://trzhascal.com/2027/). The original film and website remain independent. This repository contains the reusable code and new examples. The repository includes the rig, optical shaders and offline sound mixer. The original film, fonts, portraits, text and audio recordings remain in the source project.
 
-## Explore the nine studies
+## Explore the twelve studies
 
-Run `npm start` with Node.js 22 or later. Open [localhost:2030](http://127.0.0.1:2030/). Select a study and drag the timeline to inspect a frame. The first six studies respond to clicks and taps. On pause, a tap jumps to the result of the gesture.
+Run `npm start` with Node.js 22 or later. Open [localhost:2030](http://127.0.0.1:2030/). Select a study and drag the timeline to inspect a frame. The first six studies respond to clicks and taps. The final three require WebGL 2 and are hidden on the Canvas 2D fallback. On pause, a tap jumps to the result of the gesture.
 
 | Scene | What to try |
 | --- | --- |
@@ -19,6 +19,9 @@ Run `npm start` with Node.js 22 or later. Open [localhost:2030](http://127.0.0.1
 | `crystal` | Run an independent clock backward. |
 | `morph` | Resample and align two closed paths. |
 | `embers` | Assemble a word from an alpha mask. |
+| `phoenix` | Follow the wing beat from the shoulder to the outer feathers. |
+| `glass` | Inspect an animated contour through a hollow glass shell. |
+| `flight` | Combine fire and glass with two independent renderers. |
 
 Use [the pair study](http://127.0.0.1:2030/?scene=pair) as a starting point or [force Canvas 2D](http://127.0.0.1:2030/?backend=canvas). The fallback uses fewer stars and simpler shading.
 
@@ -83,6 +86,38 @@ Generate geometry once. The default crystal has 4,754 rods across six arms. The 
 | [Embers](src/embers.js) | `createEmbers(imageData, { cell, seed, duration, source })` samples nonempty cells of an RGBA mask. `emberPoint(particle, t)` gives the current position. |
 | [Light](src/light.js) | Gradients, cached glows, sparks and drawing primitives. Colors use comma-separated RGB components. |
 
+## Phoenix and glass
+
+Each renderer takes a separate transparent WebGL 2 canvas. Here the bird can fly on its own or serve as the source for refraction. Give the two canvases the same dimensions. The [live examples](examples/materials.js) add a glow with Canvas 2D and keep the backdrop separate.
+
+```js
+import { createPhoenix, createGlass } from './src/index.js'
+
+const layer = document.createElement('canvas')
+layer.width = layer.height = 900
+const output = document.querySelector('#output') // 900 by 900
+const bird = createPhoenix(layer)
+const glass = createGlass(output)
+
+function frame(t) {
+  const { rig, project } = bird.draw(t, { rate: 0.8, spread: 0.9, scale: 0.68 })
+  const tip = project(rig.wing(1, 0, 1, 0))
+  glass.draw(t, { scene: layer, radius: 360, azimuth: 0.3 * Math.sin(t) })
+  return tip
+}
+frame(2)
+```
+
+- **Phoenix** — Set `x` and `y` in pixels, `scale` in pixels per model unit, `distance` in model units (at least 600) and `angle` in radians. Use `spread` and `thrust` in [0,1]. Set `rate` in cycles per second or override `wingPhase` in radians. A separate `flameTime` drives the shader. Use `phoenixRig(t, options)` and `phoenixMesh(rig)` without a browser to sample a pose or export geometry. Each vertex holds position XYZ, UV, material and variant. Pass the previous mesh as the second argument to reuse its buffers.
+- **Attachment points** — `rig.wing(side, index, along, across, layer)` uses side −1 or 1, index 0–15, root to tip 0–1, edge to edge −1 to 1 and layer 0–2. The projected tip is in the bird layer before refraction.
+- **Glass** — `scene` is an interior image plane and `background` is the view through the far wall. Both fill the frame. Alpha in the interior reveals the backdrop. Supply an optional 2:1 equirectangular `environment` for reflections or use the procedural studio lights. The shell uses ray intersections with both walls, Fresnel reflection, wavelength-dependent displacement and a secondary internal reflection. Interior depth is approximated by a plane. The renderer does not reconstruct the 3D geometry of a supplied image.
+- **Optical controls** — Set `radius`, `x` and `y` in output pixels. The shell has radius 14 in material units. Use `distance` ≥ 15, `thickness` 0.1–0.65, `ior` 1.2–2.5 and `relief` 0–2. Zero relief gives a smooth sphere. The signed `plane` offset is within ±13 and its `normal` points toward the viewer. `rotation`, `azimuth` and `swing` are angles in radians.
+- Stop drawing before calling `bird.dispose()` and `glass.dispose()`. Browser rendering uses WebGL 2. The CPU pose and geometry functions require only JavaScript.
+
+## Sound and motion
+
+The [offline mixer](audio/README.md) arranges local recordings, automates levels and stereo width, stretches clips, adds room reflections and makes space for effects at specific frames. It writes a stereo master and aligned stems. Run `node tools/cues.js` to find the fastest downstrokes of the example bird directly from the rig. The [example mix](audio/example.json) uses two of those cues.
+
 ## Test and render
 
 Run `npm ci` for the development tools. Browser tests and exports use an installed Google Chrome, or a Chromium executable specified by the `CHROMIUM` environment variable. MP4 encoding also needs FFmpeg with libx264.
@@ -94,6 +129,6 @@ npm run render -- pair 30 54 --video
 npm run render -- pair 30 54 --resume
 ```
 
-The example writes frames 30 through 53 at 30 fps under `out/`. The demo range is 0–359. Use `--backend canvas` to force the fallback. MP4 files are silent. Resume skips existing nonempty PNGs, so omit it when changing the scene code or settings. Re-rendering the same range replaces the corresponding outputs.
+The example writes frames 30 through 53 at 30 fps under `out/`. The demo range is 0–359. Use `--backend canvas` to force the fallback. MP4 files are silent by default. Pass `--video --audio out/audio/mix.wav` to include a local mix. Partial exports start at the corresponding time in the full soundtrack. Resume skips existing nonempty PNGs, so omit it when changing the scene code or settings. Re-rendering the same range replaces the corresponding outputs.
 
 For other projects import `renderFrames` from [tools/render.js](tools/render.js). Pass `{dir, first, end, fps, resume}` and an async function that returns PNG bytes for a given time and frame index. The end index is exclusive. This helper has no demo duration limit.
